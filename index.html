@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aura, le site</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0b0b0c">
+<link rel="icon" type="image/png" sizes="32x32" href="img/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Aura">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="application-name" content="Aura">
+
 <link rel="preload" as="image" href="img/aura-logo-blanc.png">
 <meta name="claude:search" content="Boutique en ligne de la marque de streetwear Aura, organisée comme un grand site de sport : menu Homme, Femme, Enfant et Accessoires, pages catégories avec filtres couleur et prix, fiches produit avec tailles, favoris, recherche et panier. Accueil avec hero, modèles phares, mannequins détourés, portant, carnet et magazine.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1458,5 +1468,6 @@ route();
 drawCart();
 })();
 </script>
+<script>if ("serviceWorker" in navigator) window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });</script>
 </body>
 </html>
