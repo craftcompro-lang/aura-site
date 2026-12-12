@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aura, cabine d'essayage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Studio plein écran : mannequin détouré au centre devant le mot AURA, cartes en verre autour, fiche en verre en bas. */
+  --wall:#d6dbe3;
+  --paper:#f4f3f5;
+  --ink:#141416;
+  --mute:#4a4d56;
+  --glass:rgba(255,255,255,.38);
+  --edge:rgba(255,255,255,.8);
+  --line:#dddce0;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --body:"Instrument Sans","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.4;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+img{display:block;max-width:100%}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.glass{background:var(--glass);border:1px solid var(--edge);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 18px 40px rgba(30,40,60,.16)}
+
+/* Scène */
+.scene{position:relative}
+.stage{position:relative;height:max(100dvh,640px);overflow:hidden;touch-action:pan-y;
+  background:
+    radial-gradient(90% 55% at 50% 0%,rgba(255,255,255,.9),rgba(255,255,255,0) 70%),
+    linear-gradient(180deg,#dadfe7 0%,#cdd3dc 70%,#eef0f3 70.3%,#dfe2e7 100%)}
+.panes{position:absolute;left:-4%;top:4%;width:42%;height:60%;transform:skewY(-5deg);
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.65) 0 13%,rgba(255,255,255,0) 13% 16%);
+  -webkit-mask-image:linear-gradient(90deg,#000,transparent);mask-image:linear-gradient(90deg,#000,transparent);filter:blur(3px)}
+.word{position:absolute;left:50%;top:13%;translate:-50% 0;font-family:var(--display);font-stretch:112%;font-weight:800;font-size:clamp(130px,25vw,380px);line-height:.8;letter-spacing:-.03em;color:rgba(255,255,255,.34);user-select:none;white-space:nowrap}
+.logo{position:absolute;left:18px;top:16px;height:30px;width:auto;z-index:6}
+.seg{display:flex;gap:2px;padding:4px;border-radius:999px;max-width:100%}
+.seg button{flex:none;min-height:40px;padding:0 16px;border-radius:999px;font-size:13px;color:var(--mute);white-space:nowrap}
+.seg button[aria-pressed="true"]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 2px 8px rgba(30,30,45,.12)}
+#tabs{position:absolute;left:50%;top:12px;translate:-50% 0;z-index:6}
+.who{position:absolute;left:14px;top:62px;z-index:6}
+.cartbtn{position:absolute;right:14px;top:12px;z-index:6;min-height:48px;padding:0 18px;border-radius:999px;font-size:13px;font-weight:600}
+.shadow{position:absolute;left:50%;bottom:calc(var(--dockh,120px) + 18px);translate:-50% 0;width:min(34vw,420px);height:26px;border-radius:50%;background:rgba(30,40,60,.22);filter:blur(10px)}
+.stage canvas.body{position:absolute;left:50%;bottom:calc(var(--dockh,120px) + 30px);translate:-50% 0;height:calc(100% - var(--dockh,120px) - 120px);width:auto;max-width:96%;animation:wear .5s cubic-bezier(.2,.8,.2,1);cursor:zoom-in;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.stage.zoom canvas.body{transform:scale(2.1);cursor:zoom-out}
+.stage.zoom .nav{opacity:0;pointer-events:none}
+.stage.zoom .ring,.stage.zoom ~ .ring{opacity:0;pointer-events:none}
+.zhint{position:absolute;left:50%;top:64px;translate:-50% 0;z-index:9;padding:6px 12px;border-radius:999px;font-size:12px;background:rgba(20,20,22,.78);color:#fff;opacity:0;transition:opacity .2s;pointer-events:none}
+.stage.zoom .zhint{opacity:1}
+@keyframes wear{from{opacity:0;transform:scale(.985)}to{opacity:1;transform:none}}
+
+.ring{position:absolute;inset:0;pointer-events:none;perspective:1300px}
+.card{pointer-events:auto;background:rgba(255,255,255,.66);position:absolute;left:50%;top:47%;width:var(--cw);margin-left:calc(var(--cw) / -2);translate:0 -50%;border-radius:18px;padding:10px 10px 12px;display:flex;flex-direction:column;gap:5px;text-align:center;opacity:var(--op,1);
+  transform:translateX(var(--x)) rotateY(var(--ry)) scale(var(--sc));transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s;animation:in .45s both}
+@keyframes in{from{opacity:0}}
+.card:hover,.card:focus-visible{transform:translateX(var(--x)) rotateY(0deg) scale(calc(var(--sc) * 1.05));opacity:1;z-index:2}
+.pic{position:relative;display:block;aspect-ratio:4/5}
+.card .pic{background:linear-gradient(180deg,#e9ebf0,#dfe2e9);border-radius:12px}
+.pic canvas{width:100%;height:100%;display:block;filter:drop-shadow(0 10px 10px rgba(20,25,40,.18))}
+.pic img{width:100%;height:100%;object-fit:cover;object-position:50% 10%}
+.pic img.flat{object-fit:contain}
+.card b{font-size:12px;font-weight:600;line-height:1.2}
+.card small{font-size:11px;color:var(--mute);line-height:1.2}
+.card[aria-pressed="true"]{outline:2px solid var(--ink);outline-offset:-2px}
+.pill{position:absolute;top:0;left:0;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;background:var(--ink);color:#fff}
+.try{position:absolute;inset:0;margin:auto;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:#fff;font-size:10px;font-weight:700;letter-spacing:.08em;opacity:0;transition:opacity .2s;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.card:hover .try,.card:focus-visible .try{opacity:1}
+.nav{position:absolute;top:47%;translate:0 -50%;z-index:5;width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.nav.l{left:12px}.nav.r{right:12px}
+.nav[hidden]{display:none}
+
+/* Fiche en verre */
+.dock{position:absolute;left:50%;bottom:16px;translate:-50% 0;z-index:7;width:min(900px,100% - 28px);border-radius:20px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center}
+.thumb{width:60px;height:60px;border-radius:12px;background:rgba(255,255,255,.7);flex:none;padding:4px}
+.thumb .pic{aspect-ratio:1}
+.dtxt{flex:1 1 150px;min-width:0}
+.dock h1{margin:0;font-family:var(--display);font-weight:700;font-size:18px;line-height:1.15}
+.dock p{margin:2px 0 0;font-size:12px;color:var(--mute)}
+.price{font-variant-numeric:tabular-nums;font-weight:600;font-size:15px}
+.opt{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.lab{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-right:4px}
+.size input{position:absolute;opacity:0}
+.size span{display:grid;place-items:center;min-width:40px;height:40px;border-radius:50%;font-size:12px;background:rgba(255,255,255,.7);cursor:pointer}
+.size input:checked + span{background:var(--ink);color:#fff}
+.size input:focus-visible + span{outline:2px solid var(--ink);outline-offset:3px}
+.dot{width:34px;height:40px;border-radius:50%;display:grid;place-items:center}
+.dot i{display:block;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}
+.dot[aria-pressed="true"] i{outline:2px solid var(--ink);outline-offset:3px}
+.buy{display:flex;align-items:center;gap:10px;margin-left:auto;flex-wrap:wrap}
+.btn2{min-height:46px;padding:0 16px;border-radius:999px;font-size:13px;font-weight:600;background:rgba(255,255,255,.85);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.btn2:hover{background:#fff}
+.cname{font-size:12px;font-weight:600;margin-right:6px;min-width:70px}
+.guide{font-size:12px;text-decoration:underline;text-underline-offset:3px;color:var(--mute);min-height:40px;padding:0 6px}
+.guide:hover{color:var(--ink)}
+#sizes table{width:100%;border-collapse:collapse;font-size:13px}
+#sizes th,#sizes td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+#sizes th{font-weight:600}
+#sizes .in{padding:20px;display:flex;flex-direction:column;gap:12px}
+#sizes{border-radius:16px;width:min(460px,100vw - 20px)}
+#sizes h2{margin:0;font-family:var(--display);font-size:20px}
+.btn{min-height:46px;padding:0 20px;border-radius:999px;font-size:13px;font-weight:600;background:var(--ink);color:#fff}
+.btn:hover{background:#3a3a40}
+
+/* Téléphone et tablette : cartes en bande, fiche sous la scène */
+.scene.strip .stage{height:clamp(440px,64dvh,680px)}
+.scene.strip .ring{position:static;perspective:none;display:flex;gap:10px;overflow-x:auto;padding:12px 14px 4px;scrollbar-width:none;background:var(--paper)}
+.scene.strip .ring::-webkit-scrollbar{display:none}
+.scene.strip .card{position:static;flex:0 0 112px;width:112px;margin:0;translate:none;transform:none;opacity:1;background:#fff;border-color:var(--line);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.scene.strip .try{display:none}
+.scene.strip .dock{position:static;translate:none;margin:10px auto 0;background:#fff;border-color:var(--line);box-shadow:none}
+.scene.strip #tabs{top:auto;bottom:12px}
+.scene.strip .stage canvas.body{height:calc(84% - 64px);bottom:calc(9% + 14px)}
+.scene.strip .shadow{bottom:9%;width:60vw}
+.scene.strip .buy{width:100%}.scene.strip .buy .btn{flex:1}
+.scene.strip .who{top:58px}
+
+.outfit{margin:14px auto 0;width:min(900px,100% - 28px);font-size:12px;line-height:1.6;color:var(--mute)}
+.outfit b{color:var(--ink);font-weight:600}
+
+/* Photos d'origine */
+.all{padding:44px 16px 28px;max-width:1180px;margin:0 auto}
+.all h2{margin:0;font-family:var(--display);font-weight:700;font-size:clamp(22px,3.4vw,32px)}
+.all > p{margin:4px 0 18px;color:var(--mute);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.tile{display:flex;flex-direction:column;gap:6px;text-align:left}
+.tile .pic{aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:#ecebf0}
+.tile img{transition:transform .4s}
+.tile:hover img{transform:scale(1.04)}
+.tile b{font-size:13px;font-weight:600}
+.tile small{font-size:12px;color:var(--mute)}
+footer{padding:8px 16px 40px;max-width:1180px;margin:0 auto;font-size:12px;color:var(--mute)}
+
+/* Fenêtres */
+dialog{border:0;padding:0;color:var(--ink);font-family:var(--body)}
+dialog::backdrop{background:rgba(20,20,25,.45);backdrop-filter:blur(4px)}
+#cart{margin:0 0 0 auto;width:min(380px,100vw);height:100dvh;max-height:none;background:#fff}
+#cart[open]{animation:slide .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes slide{from{transform:translateX(100%)}to{transform:none}}
+.cartin{display:flex;flex-direction:column;height:100%;padding:20px;gap:16px}
+.cartin h2{margin:0;font-family:var(--display);font-size:20px}
+.lines{list-style:none;margin:0;padding:0;flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.lines li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;font-size:13px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.lines small{display:block;color:var(--mute)}
+.rm{width:44px;height:44px;font-size:18px;color:var(--mute)}
+.total{display:flex;justify-content:space-between;font-weight:600}
+.note{font-size:12px;color:var(--mute);margin:0}
+#photo{background:#ecebf0;border-radius:14px;max-width:min(560px,100vw - 20px);max-height:calc(100dvh - 20px);overflow:auto}
+#photo img{width:100%;height:auto}
+#photo .cap{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 6px 6px 16px;font-size:13px;font-weight:600}
+
+@media (prefers-reduced-motion:reduce){
+  .stage canvas.body,.card,#cart[open],.tile img{animation:none;transition:none}
+}
+html.embed .logo,html.embed .cartbtn{display:none}
+html.embed .all,html.embed footer{display:none}
+html.embed .stage{height:max(calc(var(--vh,800px) - 64px),600px)}
+html.embed .scene.strip .stage{height:clamp(440px,calc(var(--vh,800px) * .64),680px)}
+html.embed #photo{max-height:calc(var(--vh,800px) - 20px)}
+</style>
+<script>if (location.hash === "#embed") document.documentElement.classList.add("embed");</script>
+</head>
+<body>
+
+<main>
+  <div class="scene" id="scene">
+    <div class="stage" id="stage">
+      <div class="panes" aria-hidden="true"></div>
+      <div class="word" aria-hidden="true">AURA</div>
+      <img class="logo" src="img/aura-logo.png" alt="Aura" width="110" height="30">
+      <div class="seg glass" id="tabs" role="group" aria-label="Catégories"></div>
+      <button class="cartbtn glass" id="opencart" type="button">Panier (<span id="count">0</span>)</button>
+      <div class="seg glass who" id="who" role="group" aria-label="Mannequin">
+        <button type="button" data-g="f" aria-pressed="true">Femme</button>
+        <button type="button" data-g="h" aria-pressed="false">Homme</button>
+      </div>
+      <div class="shadow" aria-hidden="true"></div>
+      <div id="shot" style="display:contents"></div>
+      <div class="zhint" aria-hidden="true">Touchez pour dézoomer</div>
+      <button class="nav l glass" id="prev" type="button" aria-label="Articles précédents"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 3 5 9l6 6"/></svg></button>
+      <button class="nav r glass" id="next" type="button" aria-label="Articles suivants"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m7 3 6 6-6 6"/></svg></button>
+    </div>
+    <div class="ring" id="ring"></div>
+    <form class="dock glass" id="dock">
+      <div class="thumb" id="dthumb"></div>
+      <div class="dtxt"><h1 id="dname"></h1><p id="ddesc"></p></div>
+      <div class="opt" id="dsizes"></div>
+      <div class="opt" id="dcolors"></div>
+      <div class="buy"><b class="price" id="dprice"></b><button class="btn2" type="button" id="addall"></button><button class="btn" type="submit">Ajouter au panier</button></div>
+    </form>
+  </div>
+  <div class="outfit" id="outfit" aria-live="polite"></div>
+
+  <section class="all" aria-labelledby="h-all">
+    <h2 id="h-all">Les photos de la collection</h2>
+    <p id="allcount"></p>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+
+<footer>Dans la cabine, le t-shirt d'Imani est montré en vraies photos pour chaque couleur ; les autres pièces sont recolorées à partir des photos d'origine. Les noms, descriptions et prix sont des exemples à remplacer. Le paiement n'est pas branché.</footer>
+
+<dialog id="cart" aria-labelledby="h-cart">
+  <div class="cartin">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 id="h-cart">Panier</h2>
+      <button class="rm" type="button" data-close aria-label="Fermer le panier">×</button>
+    </div>
+    <ul class="lines" id="lines"></ul>
+    <div class="total"><span>Total</span><span class="price" id="total">0 €</span></div>
+    <p class="note">Démo : la commande n'est pas envoyée.</p>
+  </div>
+</dialog>
+
+<dialog id="sizes" aria-labelledby="h-sizes">
+  <div class="in">
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 id="h-sizes">Guide des tailles</h2><button class="rm" type="button" data-close aria-label="Fermer le guide">×</button></div>
+    <table><thead><tr><th>Taille</th><th>Tour de poitrine</th><th>Tour de taille</th><th>Hauteur</th></tr></thead>
+    <tbody><tr><td>XS</td><td>80–84 cm</td><td>62–66 cm</td><td>155–165 cm</td></tr><tr><td>S</td><td>85–90 cm</td><td>67–72 cm</td><td>160–170 cm</td></tr><tr><td>M</td><td>91–97 cm</td><td>73–79 cm</td><td>165–175 cm</td></tr><tr><td>L</td><td>98–105 cm</td><td>80–87 cm</td><td>170–182 cm</td></tr><tr><td>XL</td><td>106–114 cm</td><td>88–96 cm</td><td>175–190 cm</td></tr></tbody></table>
+    <p class="note">Coupe oversize : si tu hésites entre deux tailles, prends la plus petite pour un tombé moins ample. Pointures : taille normalement. Mesures indicatives, à remplacer par celles de la marque.</p>
+  </div>
+</dialog>
+
+<dialog id="photo" aria-labelledby="pcap">
+  <div class="cap"><span id="pcap"></span><button class="rm" type="button" data-close aria-label="Fermer la photo">×</button></div>
+  <img id="pimg" src="" alt="">
+</dialog>
+
+<script>
+(function(){
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var eur = function(n){ return n + " €"; };
+var src = function(id){ return "img/" + id + ".jpg"; };
+var scene = $("scene"), stage = $("stage"), ring = $("ring");
+
+/* ---------- Mannequins : photos d'origine + calques recolorables ---------- */
+/* couleur : [nom, teinte appliquée (null = photo d'origine), pastille] */
+var AURA = [["Rouge",null,"#b3141b"],["Bleu marine","#1c2340"],["Noir","#1d1d20"],["Violet","#3d0f5c"],["Vert sauge","#8fa58c"],["Beige","#c9b9a2"],["Gris","#8d8f92"]];
+var MAILLE = [["Violet",null,"#3d0f5c"],["Beige","#cdb592"],["Noir","#1d1d20"],["Bleu marine","#1c2340"],["Rouge","#b3141b"],["Vert sauge","#8fa58c"]];
+var M = {
+  f:{label:"femme", alt:"Imani", fam:"t", tab:"hauts", focus:"tee", shoeSizes:["36","37","38","39","40","41"], size:"S",
+    note:"Le t-shirt se porte avec le legging, le hoodie avec le jogging : ce sont deux photos différentes.",
+    fams:{
+      t:{w:1122,h:1402,bg:"#d5d0d1",base:"f/t-cut.webp",thBase:"f/t-base-th.jpg",box:[329,21,468,1373],crop:{hauts:[322,170,480,640],bas:[322,715,480,640],baskets:[352,1170,420,232]},logo:"f/t-logo.webp",logoHD:["f/logo-hd.png",476,330,170,46.6],logoMode:"contrast",logoFrom:"tee"},
+      e:{w:1122,h:1402,bg:"#ffffff",base:"f/e-cut.webp",box:[322,17,449,1370],crop:{hauts:[310,170,500,667],bas:[300,650,520,693],baskets:[300,1215,520,187]},logo:"f/e-logo.webp",logoMode:"white"}
+    },
+    pieces:{
+      tee:{cat:"hauts",fam:"t",n:"T-shirt oversize",d:"Coupe oversize, logo Aura poitrine",p:39,layer:"f/t-tee.webp",full:["f/tw-blanc.webp","f/tw-noir.webp","f/tw-rouge.webp","f/tw-beige.webp","f/tw-marine.webp","f/tw-violet.webp","f/tw-vert.webp","f/tw-gris.webp"],thumbs:["f/tt-blanc.webp","f/tt-noir.webp","f/tt-rouge.webp","f/tt-beige.webp","f/tt-marine.webp","f/tt-violet.webp","f/tt-vert.webp","f/tt-gris.webp"],box:[329,226,468,549],th:["imani-tee-rouge",1.9,"50% 30%"],col:[["Blanc",null,"#f4f4f2"],["Noir","#1b1b1d"],["Rouge","#b3141b"],["Beige","#cdb592"],["Bleu marine","#1c2340"],["Violet","#3d0f5c"],["Vert sauge","#8fa58c"],["Gris","#9a9ca1"]],sel:2},
+      hood:{cat:"hauts",fam:"e",n:"Hoodie Aura",d:"Molleton délavé, grand logo poitrine",p:79,layer:"f/e-hood.webp",box:[329,202,441,515],th:["imani-rouge",1.9,"50% 28%"],col:AURA,sel:0},
+      leg:{cat:"bas",fam:"t",n:"Legging",d:"Taille haute, coutures galbantes",p:49,layer:"f/t-leg.webp",box:[411,736,305,520],th:["imani-tee-noir",1.8,"50% 80%"],col:[["Noir",null,"#17171a"],["Bleu marine","#1c2340"],["Bordeaux","#5a1420"],["Kaki","#4d5340"],["Anthracite","#55575c"],["Violet","#3d0f5c"]],sel:0},
+      jog:{cat:"bas",fam:"e",n:"Jogging Aura",d:"Taille élastiquée, chevilles resserrées",p:69,layer:"f/e-jog.webp",box:[329,630,396,656],th:["imani-rouge",1.8,"50% 78%"],col:AURA,sel:0},
+      shoe:{cat:"baskets",fam:"t",n:"Baskets running",d:"Tige en maille, semelle blanche",p:99,shoes:1,layer:"f/t-shoe.webp",box:[398,1272,310,121],th:["imani-tee-noir",4.2,"50% 98%"],col:[["Noir",null,"#17171a"],["Blanc","#f2f2f2"],["Bleu marine","#1c2340"],["Bordeaux","#5a1420"]],sel:0},
+      shoeE:{cat:"baskets",fam:"e",n:"Baskets blanches",d:"Cuir blanc, semelle épaisse",p:99,shoes:1,th:["imani-rouge",4.2,"50% 98%"],col:[["Blanc",null,"#f4f4f4"]],sel:0}
+    }},
+  h:{label:"homme", alt:"Mannequin homme", fam:"o", tab:"hauts", focus:"hoodO", shoeSizes:["40","41","42","43","44","45"], size:"M",
+    note:"Le hoodie se porte avec le baggy, le polo avec le short : ce sont deux photos différentes.",
+    fams:{
+      o:{w:1025,h:1535,bg:"#d8d8da",base:"h/o-cut.webp",box:[148,111,618,1420],crop:{hauts:[232,150,560,747],bas:[222,800,580,735],baskets:[232,1385,560,150]},logo:"h/o-logo.webp",logoMode:"white"},
+      m:{w:868,h:1400,bg:"#f0eced",base:"h/m-cut.webp",box:[253,176,365,1114],crop:{hauts:[262,170,350,467],bas:[262,620,350,467],baskets:[262,1170,350,170]}}
+    },
+    pieces:{
+      hoodO:{cat:"hauts",fam:"o",n:"Hoodie oversize",d:"Coupe ample, grand logo poitrine",p:79,layer:"h/o-hood.webp",thLayer:"h/o-hood-thl.webp",thBase:"h/o-hood-th.webp",box:[270,227,496,614],th:["oversize-rouge",1.7,"50% 34%"],col:AURA,sel:0},
+      polo:{cat:"hauts",fam:"m",n:"Polo maille",d:"Maille texturée, bords contrastés",p:69,layer:"h/m-polo.webp",box:[268,344,350,370],th:["maille-violet",2.1,"50% 36%"],col:MAILLE,sel:0},
+      bag:{cat:"bas",fam:"o",n:"Baggy délavé",d:"Jambe très large, effet délavé",p:89,layer:"h/o-bag.webp",thLayer:"h/o-bag-thl.webp",thBase:"h/o-bag-th.webp",box:[275,840,483,666],th:["oversize-rouge",1.7,"50% 90%"],col:AURA,sel:0},
+      short:{cat:"bas",fam:"m",n:"Short maille",d:"Assorti au polo, ourlet contrasté",p:59,layer:"h/m-short.webp",box:[287,712,258,218],th:["maille-violet",2.3,"50% 60%"],col:MAILLE,sel:0},
+      shoeO:{cat:"baskets",fam:"o",n:"Baskets claires",d:"Cuir, semelle plate",p:99,shoes:1,th:["oversize-rouge",4,"50% 99%"],col:[["Blanc cassé",null,"#e8e6e0"]],sel:0},
+      shoeM:{cat:"baskets",fam:"m",n:"Baskets toile",d:"Toile, semelle blanche",p:99,shoes:1,th:["maille-violet",4,"45% 92%"],col:[["Violet",null,"#3d0f5c"]],sel:0}
+    }}
+};
+var TABS = [["hauts","Hauts"],["bas","Bas"],["baskets","Baskets"]];
+var who = "f", started = false;
+
+/* chargement des calques */
+var IM = {}, pending = 0, cv = null, tmp = document.createElement("canvas");
+function load(path){
+  if (!path || IM[path]) return;
+  var i = new Image(); pending++;
+  i.onload = i.onerror = function(){ pending--; if (!pending && started) draw(); };
+  i.src = "img/" + path; IM[path] = i;
+}
+Object.keys(M).forEach(function(w){
+  Object.keys(M[w].fams).forEach(function(f){ load(M[w].fams[f].base); load(M[w].fams[f].logo); if (M[w].fams[f].logoHD) load(M[w].fams[f].logoHD[0]); if (M[w].fams[f].thBase) load(M[w].fams[f].thBase); });
+  Object.keys(M[w].pieces).forEach(function(k){ var q = M[w].pieces[k]; load(q.layer); if (q.thLayer) load(q.thLayer); (q.full || []).forEach(load); (q.thumbs || []).forEach(load); });
+});
+function colOf(k){ var p = M[who].pieces[k]; return p.col[p.sel]; }
+function light(c){ var n = parseInt(c.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 205; }
+function okImg(i){ return i && i.complete && i.naturalWidth > 0; }
+function layer(ctx, im, color, w, h, tintOnly){
+  if (!okImg(im)) return;
+  var t = tmp.getContext("2d");
+  t.globalCompositeOperation = "source-over"; t.clearRect(0, 0, w, h); t.drawImage(im, 0, 0, w, h);
+  t.globalCompositeOperation = tintOnly ? "source-in" : "multiply"; t.fillStyle = color; t.fillRect(0, 0, w, h);
+  if (!tintOnly){ t.globalCompositeOperation = "destination-in"; t.drawImage(im, 0, 0, w, h); }
+  ctx.drawImage(tmp, 0, 0);
+}
+/* logo net : le vrai fichier du logo, teinté, posé sur la poitrine */
+var lgc = document.createElement("canvas");
+function drawLogo(ctx, F, color){
+  var d = F.logoHD, im = d && IM[d[0]];
+  if (!okImg(im)){ layer(ctx, IM[F.logo], color, F.w, F.h, true); return; }
+  lgc.width = im.naturalWidth; lgc.height = im.naturalHeight;
+  var g = lgc.getContext("2d");
+  g.globalCompositeOperation = "source-over"; g.drawImage(im, 0, 0);
+  g.globalCompositeOperation = "source-in"; g.fillStyle = color; g.fillRect(0, 0, lgc.width, lgc.height);
+  ctx.save(); ctx.globalAlpha = .95; ctx.imageSmoothingQuality = "high"; ctx.drawImage(lgc, d[1], d[2], d[3], d[4]); ctx.restore();
+}
+function worn(){
+  var m = M[who];
+  return Object.keys(m.pieces).filter(function(k){ return m.pieces[k].fam === m.fam; });
+}
+var PAD = 14, SC = 2.5;
+function paint(){
+  if (!cv) return;
+  var m = M[who], F = m.fams[m.fam], c = cv.getContext("2d"), any = false;
+  if (!okImg(IM[F.base])) return;
+  if (tmp.width !== F.w || tmp.height !== F.h){ tmp.width = F.w; tmp.height = F.h; }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(SC, 0, 0, SC, SC * (PAD - F.box[0]), SC * (PAD - F.box[1])); c.imageSmoothingQuality = "high";
+  /* vraie photo du vêtement dans la couleur choisie, quand elle existe */
+  var BASE = F.base, real = null;
+  worn().forEach(function(k){ var p = m.pieces[k]; if (p.full && okImg(IM[p.full[p.sel]])){ BASE = p.full[p.sel]; real = k; } });
+  c.drawImage(IM[BASE], 0, 0, F.w, F.h);
+  if (real) any = true;
+  worn().forEach(function(k){
+    var p = m.pieces[k], x = colOf(k)[1];
+    if (k !== real && p.layer && x){ layer(c, IM[p.layer], x, F.w, F.h); any = true; }
+  });
+  if (F.logo){
+    if (F.logoMode === "contrast"){ var x = colOf(F.logoFrom)[1]; drawLogo(c, F, x && !light(x) ? "#ffffff" : "#141416"); }
+    else if (any) drawLogo(c, F, "#ffffff");
+  }
+}
+
+/* ---------- Panier et fenêtres ---------- */
+var cart = [];
+function drawCart(){
+  $("count").textContent = cart.length;
+  var sum = 0, h = "";
+  cart.forEach(function(it, i){
+    sum += it.p;
+    h += '<li><div>' + it.n + '<small>' + it.d + '</small></div><span class="price">' + eur(it.p) + '</span><button class="rm" type="button" data-rm="' + i + '" aria-label="Retirer ' + it.n + '">×</button></li>';
+  });
+  $("lines").innerHTML = h || '<li style="display:block;border:0;color:#4f525b">Votre panier est vide.</li>';
+  $("total").textContent = eur(sum);
+}
+$("lines").addEventListener("click", function(e){
+  var b = e.target.closest("[data-rm]");
+  if (b){ cart.splice(+b.dataset.rm, 1); drawCart(); }
+});
+$("opencart").addEventListener("click", function(){ $("cart").showModal(); });
+document.querySelectorAll("dialog").forEach(function(d){
+  d.addEventListener("click", function(e){ if (e.target === d || e.target.closest("[data-close]")) d.close(); });
+});
+function openPhoto(id, cap){
+  $("pimg").src = src(id); $("pimg").alt = cap; $("pcap").textContent = cap; $("photo").showModal();
+}
+
+/* ---------- Rendu, comme dans la vidéo : mannequin au centre, cartes autour, fiche en bas ---------- */
+var TABS = [["hauts","Hauts"],["bas","Bas"],["baskets","Baskets"]];
+var offset = 0, sizeC = {f:"S", h:"M"}, sizeS = {f:"38", h:"42"};
+var work = document.createElement("canvas"), TH = {};
+function pieceOf(cat){
+  var m = M[who];
+  return Object.keys(m.pieces).filter(function(k){ return m.pieces[k].cat === cat && m.pieces[k].fam === m.fam; })[0];
+}
+/* vignette d'une pièce dans une couleur : la vraie photo, recolorée, recadrée sur la pièce */
+function thumbOf(k, ci){
+  var key = who + k + ci; if (TH[key]) return TH[key];
+  var m = M[who], p = m.pieces[k], F = m.fams[p.fam], x = p.col[ci][1], r;
+  /* vignette : version du vêtement sans les cheveux par-dessus, quand elle existe */
+  var L = p.thLayer && okImg(IM[p.thLayer]) ? p.thLayer : p.layer, BASE = p.thBase && okImg(IM[p.thBase]) ? p.thBase : p.thLayer && F.thBase && okImg(IM[F.thBase]) ? F.thBase : F.base;
+  if (!okImg(IM[F.base]) || (p.layer && !okImg(IM[p.layer]))) return null;
+  work.width = F.w; work.height = F.h;
+  if (tmp.width !== F.w || tmp.height !== F.h){ tmp.width = F.w; tmp.height = F.h; }
+  var c = work.getContext("2d");
+  var TT = p.thumbs && okImg(IM[p.thumbs[ci]]) ? p.thumbs[ci] : null;
+  if (TT) L = TT;
+  if (p.layer){
+    c.clearRect(0, 0, F.w, F.h);
+    if (TT) c.drawImage(IM[TT], 0, 0, F.w, F.h);
+    else if (x) layer(c, IM[L], x, F.w, F.h); else c.drawImage(IM[BASE], 0, 0, F.w, F.h);
+    if (F.logo && okImg(IM[F.logo])){
+      if (F.logoMode === "contrast"){ if (k === F.logoFrom) drawLogo(c, F, x && !light(x) ? "#ffffff" : "#141416"); }
+      else if (x) drawLogo(c, F, "#ffffff");
+    }
+    c.globalCompositeOperation = "destination-in"; c.drawImage(IM[L], 0, 0, F.w, F.h); c.globalCompositeOperation = "source-over";
+    r = p.box;
+  } else { c.drawImage(IM[F.base], 0, 0, F.w, F.h); r = F.crop[p.cat]; }
+  var t = document.createElement("canvas"); t.width = 240; t.height = 300;
+  var s = Math.min(220 / r[2], 280 / r[3]), g = t.getContext("2d");
+  g.drawImage(work, r[0], r[1], r[2], r[3], (240 - r[2] * s) / 2, (300 - r[3] * s) / 2, r[2] * s, r[3] * s);
+  if (TT || !p.thumbs) TH[key] = t; return t;
+}
+function fillThumbs(root){
+  root.querySelectorAll("canvas[data-t]").forEach(function(cn){
+    var a = cn.dataset.t.split("|"), t = thumbOf(a[0], +a[1]);
+    if (t){ var g = cn.getContext("2d"); g.clearRect(0, 0, 240, 300); g.drawImage(t, 0, 0); }
+  });
+  var m = M[who], F = m.fams[m.fam];
+  if (tmp.width !== F.w || tmp.height !== F.h){ tmp.width = F.w; tmp.height = F.h; }
+}
+function variants(){
+  var m = M[who], out = [];
+  Object.keys(m.pieces).forEach(function(k){
+    var p = m.pieces[k];
+    if (p.cat !== m.tab || (m.tab === "baskets" && p.fam !== m.fam)) return;
+    p.col.forEach(function(c, i){ out.push([k, i]); });
+  });
+  return out;
+}
+function draw(){
+  var m = M[who], F = m.fams[m.fam], W = scene.clientWidth, strip = W < 1000;
+  var cw = Math.max(132, Math.min(W * 0.115, 172));
+  scene.classList.toggle("strip", strip);
+  ring.style.setProperty("--cw", cw + "px");
+  $("who").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.g === who)); });
+  $("tabs").innerHTML = TABS.map(function(t){ return '<button type="button" data-tab="' + t[0] + '" aria-pressed="' + (t[0] === m.tab) + '">' + t[1] + '</button>'; }).join("");
+  if (!cv || cv.dataset.key !== who + m.fam){
+    $("shot").innerHTML = '<canvas width="' + Math.round((F.box[2] + 2 * PAD) * SC) + '" height="' + Math.round((F.box[3] + 2 * PAD) * SC) + '" class="body" role="img" aria-label="' + m.alt + ' portant la tenue choisie" data-key="' + who + m.fam + '"></canvas>';
+    cv = $("shot").firstChild;
+  }
+  // cartes
+  var V = variants(), n = V.length, slots = strip ? null : (W > 1280 ? [-3,-2,-1,1,2,3] : [-2,-1,1,2]);
+  var pw = Math.min(stage.clientHeight * 0.86 * F.box[2] / F.box[3], W * 0.42), x1 = pw / 2 + cw / 2 + 26, step = cw * 0.96;
+  var shown = strip ? V.map(function(v, i){ return i; }) : slots.slice(0, Math.min(slots.length, n)).map(function(s, i){ return (((offset + i) % n) + n) % n; });
+  ring.innerHTML = shown.map(function(vi, i){
+    var k = V[vi][0], ci = V[vi][1], p = m.pieces[k], on = p.fam === m.fam && p.sel === ci, st = "";
+    if (!strip){
+      var s = slots[i], a = Math.abs(s), sg = s < 0 ? -1 : 1;
+      st = ' style="--x:' + (sg * (x1 + (a - 1) * step)).toFixed(0) + 'px;--ry:' + (-sg * (12 + (a - 1) * 7)) + 'deg;--sc:' + (1 - (a - 1) * 0.13).toFixed(2) + ';--op:' + (1 - (a - 1) * 0.09).toFixed(2) + ';animation-delay:' + (a * 50) + 'ms"';
+    }
+    return '<button class="card glass" type="button" data-k="' + k + '" data-col="' + ci + '" aria-pressed="' + on + '" aria-label="Essayer ' + p.n + ' ' + p.col[ci][0] + '"' + st + '>'
+      + '<span class="pic"> <canvas width="240" height="300" data-t="' + k + '|' + ci + '"></canvas>' + (on ? '<span class="pill">Porté</span>' : '<span class="try" aria-hidden="true">ESSAYER</span>') + '</span>'
+      + '<b>' + p.n + '</b><small>' + p.col[ci][0] + ' · ' + eur(p.p) + '</small></button>';
+  }).join("");
+  $("prev").hidden = $("next").hidden = strip || n <= (slots ? slots.length : 0);
+  // fiche
+  var fk = pieceOf(m.tab), f = m.pieces[fk], c = f.col[f.sel];
+  $("dthumb").innerHTML = '<span class="pic"> <canvas width="240" height="300" data-t="' + fk + '|' + f.sel + '"></canvas></span>';
+  $("dname").textContent = f.n;
+  $("ddesc").textContent = f.d + " · " + c[0];
+  $("dprice").textContent = eur(f.p);
+  var list = f.shoes ? m.shoeSizes : ["XS","S","M","L","XL"], pick = f.shoes ? sizeS[who] : sizeC[who];
+  $("dsizes").innerHTML = '<span class="lab">Taille</span>' + list.map(function(s){
+    return '<label class="size"><input type="radio" name="size" id="size-' + s + '" value="' + s + '"' + (s === pick ? " checked" : "") + '><span>' + s + '</span></label>';
+  }).join("") + '<button class="guide" type="button" id="openguide">Guide des tailles</button>';
+  $("dcolors").innerHTML = '<span class="lab">Couleur</span><span class="cname" id="cname">' + c[0] + '</span>' + f.col.map(function(x, i){
+    return '<button class="dot" type="button" data-k="' + fk + '" data-col="' + i + '" aria-pressed="' + (i === f.sel) + '" aria-label="' + x[0] + '" title="' + x[0] + '"><i style="background:' + (x[2] || x[1]) + '"></i></button>';
+  }).join("");
+  var sum = 0, names = CATSUM.map(function(ct){ var k = pieceOf(ct), p = m.pieces[k]; sum += p.p; return p.n + " " + p.col[p.sel][0].toLowerCase(); });
+  $("addall").textContent = "Tenue complète · " + eur(sum);
+  $("addall").setAttribute("aria-label", "Ajouter la tenue complète au panier : " + names.join(", ") + ", " + eur(sum));
+  $("outfit").innerHTML = '<b>Tenue ' + m.label + ' :</b> ' + names.join(" + ") + ' <b class="price">' + eur(sum) + '</b><br>' + m.note;
+  fillThumbs(document);
+  paint();
+  if (!strip) stage.style.setProperty("--dockh", $("dock").offsetHeight + "px"); else stage.style.removeProperty("--dockh");
+}
+var CATSUM = ["hauts","bas","baskets"];
+function wear(k, ci){ var m = M[who], p = m.pieces[k]; p.sel = ci; m.fam = p.fam; draw(); }
+
+$("who").addEventListener("click", function(e){
+  var b = e.target.closest("[data-g]"); if (!b || b.dataset.g === who) return;
+  who = b.dataset.g; offset = 0; draw();
+});
+$("tabs").addEventListener("click", function(e){
+  var b = e.target.closest("[data-tab]"); if (!b) return;
+  M[who].tab = b.dataset.tab; offset = 0; draw();
+});
+ring.addEventListener("click", function(e){
+  var b = e.target.closest(".card"); if (b) wear(b.dataset.k, +b.dataset.col);
+});
+$("dcolors").addEventListener("click", function(e){
+  var b = e.target.closest("[data-col]"); if (b) wear(b.dataset.k, +b.dataset.col);
+});
+/* nom de la couleur au survol */
+$("dcolors").addEventListener("pointerover", function(e){
+  var b = e.target.closest("[data-col]"), n = $("cname"); if (!n) return;
+  var p = M[who].pieces[pieceOf(M[who].tab)];
+  n.textContent = b ? p.col[+b.dataset.col][0] : p.col[p.sel][0];
+});
+$("dcolors").addEventListener("pointerleave", function(){
+  var n = $("cname"), p = M[who].pieces[pieceOf(M[who].tab)]; if (n) n.textContent = p.col[p.sel][0];
+});
+$("dsizes").addEventListener("click", function(e){ if (e.target.closest("#openguide")) $("sizes").showModal(); });
+/* tenue complète : haut + bas + baskets portés */
+$("addall").addEventListener("click", function(){
+  var m = M[who], embed = document.documentElement.classList.contains("embed");
+  CATSUM.forEach(function(ct){
+    var p = m.pieces[pieceOf(ct)], sz = p.shoes ? sizeS[who] : sizeC[who];
+    if (embed){ try { parent.postMessage({aura: "add", n: p.n, c: p.col[p.sel][0], p: p.p, s: sz}, location.origin); } catch (err) {} }
+    else cart.push({n: p.n, d: p.col[p.sel][0] + " · taille " + sz, p: p.p});
+  });
+  if (!embed){ drawCart(); $("cart").showModal(); }
+});
+/* zoom sur le vêtement porté */
+function zoomAt(e){ var c = e.target.closest("canvas.body"); if (!c) return; var r = c.getBoundingClientRect(); c.style.transformOrigin = ((e.clientX - r.left) / r.width * 100).toFixed(1) + "% " + ((e.clientY - r.top) / r.height * 100).toFixed(1) + "%"; }
+stage.addEventListener("click", function(e){
+  var c = e.target.closest("canvas.body");
+  if (stage.classList.contains("zoom")){ stage.classList.remove("zoom"); return; }
+  if (c && Math.abs(e.clientX - (zx || e.clientX)) < 8){ zoomAt(e); stage.classList.add("zoom"); }
+});
+var zx = null;
+stage.addEventListener("pointerdown", function(e){ zx = e.clientX; });
+stage.addEventListener("pointermove", function(e){ if (stage.classList.contains("zoom") && e.pointerType === "mouse") zoomAt(e); });
+document.addEventListener("keydown", function(e){ if (e.key === "Escape") stage.classList.remove("zoom"); });
+$("prev").addEventListener("click", function(){ offset -= 1; draw(); });
+$("next").addEventListener("click", function(){ offset += 1; draw(); });
+var sx = null;
+stage.addEventListener("pointerdown", function(e){ sx = e.clientX; });
+stage.addEventListener("pointerup", function(e){
+  if (sx === null) return;
+  var dx = e.clientX - sx; sx = null;
+  if (stage.classList.contains("zoom")) return;
+  if (Math.abs(dx) < 48) return;
+  var m = M[who], k = pieceOf(m.tab), p = m.pieces[k];
+  wear(k, (p.sel + (dx < 0 ? 1 : -1) + p.col.length) % p.col.length);
+});
+$("dock").addEventListener("change", function(e){
+  if (e.target.name !== "size") return;
+  if (M[who].pieces[pieceOf(M[who].tab)].shoes) sizeS[who] = e.target.value; else sizeC[who] = e.target.value;
+});
+$("dock").addEventListener("submit", function(e){
+  e.preventDefault();
+  var m = M[who], p = m.pieces[pieceOf(m.tab)];
+  var sz = p.shoes ? sizeS[who] : sizeC[who];
+  if (document.documentElement.classList.contains("embed")){
+    try { parent.postMessage({aura: "add", n: p.n, c: p.col[p.sel][0], p: p.p, s: sz}, location.origin); } catch (err) {}
+    return;
+  }
+  cart.push({n: p.n, d: p.col[p.sel][0] + " · taille " + sz, p: p.p});
+  drawCart(); $("cart").showModal();
+});
+window.addEventListener("resize", draw);
+if (document.documentElement.classList.contains("embed")){
+  window.addEventListener("message", function(e){
+    if (e.origin === location.origin && e.data && e.data.aura === "vh" && +e.data.h > 300){ document.documentElement.style.setProperty("--vh", Math.round(+e.data.h) + "px"); draw(); }
+  });
+  var sendH = function(){ try { parent.postMessage({aura: "height", h: document.documentElement.scrollHeight}, location.origin); } catch (err) {} };
+  new ResizeObserver(sendH).observe(document.body); window.addEventListener("load", sendH); setTimeout(sendH, 600);
+}
+
+/* ---------- Toutes les photos d'origine ---------- */
+var ALL = [["imani-rouge","Hoodie et jogging (Imani)","Rouge"],["imani-tee-rouge","T-shirt oversize (Imani)","Rouge"],["imani-tee-blanc","T-shirt oversize (Imani)","Blanc"],["imani-tee-beige","T-shirt oversize (Imani)","Beige"],["imani-tee-noir","T-shirt oversize (Imani)","Noir"],
+  ["maille-beige","Ensemble Maille","Beige"],["maille-violet","Ensemble Maille","Violet"],["maille-noir","Ensemble Maille","Noir"],["oversize-marine","Ensemble Oversize","Bleu marine"],["oversize-rouge","Ensemble Oversize","Rouge"],["oversize-beige","Ensemble Oversize","Beige"],
+  ["tee-noir-porte","T-shirt oversize","Noir, porté"],["tee-blanc-porte","T-shirt oversize","Blanc, porté"],["bonnet-noir","Bonnet camo","Noir et blanc"],["bonnet-rouge","Bonnet camo","Rouge"],
+  ["hoodie-noir","Hoodie Aura","Noir",1],["hoodie-rouge","Hoodie Aura","Rouge",1],["jogging-noir","Jogging Aura","Noir",1],["jogging-rouge","Jogging Aura","Rouge délavé",1],["tee-noir","T-shirt oversize","Noir, devant et dos",1],["tee-blanc","T-shirt oversize","Blanc, devant et dos",1]];
+$("allcount").textContent = ALL.length + " photos d'origine, sans recoloration. Touchez une photo pour la voir en grand.";
+$("grid").innerHTML = ALL.map(function(x){
+  return '<button class="tile" type="button" data-id="' + x[0] + '" data-cap="' + x[1] + ' · ' + x[2] + '"><span class="pic"><img' + (x[3] ? ' class="flat"' : '') + ' src="' + src(x[0]) + '" alt="' + x[1] + ', ' + x[2] + '" loading="lazy"></span><b>' + x[1] + '</b><small>' + x[2] + '</small></button>';
+}).join("");
+$("grid").addEventListener("click", function(e){
+  var b = e.target.closest(".tile"); if (b) openPhoto(b.dataset.id, b.dataset.cap);
+});
+
+started = true; draw(); drawCart();
+})();
+</script>
+</body>
+</html>
